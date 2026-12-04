@@ -7,6 +7,7 @@ import {
   Minus,
   MousePointerClick,
   Plus,
+  RotateCcw,
   Settings2,
   SlidersHorizontal,
   Trash2,
@@ -60,7 +61,8 @@ interface ComplianceMatrixViewProps {
   ) => void;
   onUpdateTaxpayerObligations: (taxpayerId: string, obligationIds: string[]) => void;
   onAddCustomObligation: (obligation: ObligationDefinition, assignToTaxpayerId?: string) => void;
-  onDeleteCustomObligation: (obligationId: string) => void;
+  onDeleteObligation: (obligationId: string) => void;
+  onRestoreDefaultCatalog: () => void;
 }
 
 function StatusSymbol({ status }: { status: ComplianceStatus }) {
@@ -80,7 +82,8 @@ export const ComplianceMatrixView: React.FC<ComplianceMatrixViewProps> = ({
   onBulkRowUpdate,
   onUpdateTaxpayerObligations,
   onAddCustomObligation,
-  onDeleteCustomObligation,
+  onDeleteObligation,
+  onRestoreDefaultCatalog,
 }) => {
   const [quickMode, setQuickMode] = useState(true);
   const [editingCell, setEditingCell] = useState<{
@@ -94,6 +97,7 @@ export const ComplianceMatrixView: React.FC<ComplianceMatrixViewProps> = ({
   } | null>(null);
 
   const [catalogModalOpen, setCatalogModalOpen] = useState(false);
+  const [confirmDeleteOblId, setConfirmDeleteOblId] = useState<string | null>(null);
   const [newOblCode, setNewOblCode] = useState('');
   const [newOblName, setNewOblName] = useState('');
   const [newOblDesc, setNewOblDesc] = useState('');
@@ -565,56 +569,93 @@ export const ComplianceMatrixView: React.FC<ComplianceMatrixViewProps> = ({
 
             <div className="mt-4 space-y-5">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Activar / Desactivar obligaciones para este contribuyente
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Activar / Desactivar o eliminar obligaciones del catálogo
+                  </p>
+                  <button
+                    type="button"
+                    onClick={onRestoreDefaultCatalog}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Restaurar catálogo SAT
+                  </button>
+                </div>
                 <div className="mt-2 space-y-2">
-                  {db.obligations.map((obl) => {
-                    const checked = assignedObligations.some((a) => a.id === obl.id);
-                    return (
-                      <div
-                        key={obl.id}
-                        className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/60"
-                      >
-                        <label className="flex flex-1 cursor-pointer items-start gap-2.5">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => handleToggleAssigned(obl.id)}
-                            className="mt-0.5 h-4 w-4 rounded accent-emerald-600"
-                          />
-                          <div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200">
-                                {obl.code}
-                              </span>
-                              <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                                {obl.name}
-                              </span>
-                              {obl.isCustom && (
-                                <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
-                                  Personalizada
+                  {db.obligations.length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500 dark:border-slate-700">
+                      No hay obligaciones en el catálogo. Agrega una abajo o restaura el catálogo SAT.
+                    </p>
+                  ) : (
+                    db.obligations.map((obl) => {
+                      const checked = assignedObligations.some((a) => a.id === obl.id);
+                      const isConfirming = confirmDeleteOblId === obl.id;
+                      return (
+                        <div
+                          key={obl.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/60"
+                        >
+                          <label className="flex flex-1 cursor-pointer items-start gap-2.5">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => handleToggleAssigned(obl.id)}
+                              className="mt-0.5 h-4 w-4 rounded accent-emerald-600"
+                            />
+                            <div>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="rounded bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200">
+                                  {obl.code}
                                 </span>
-                              )}
+                                <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                                  {obl.name}
+                                </span>
+                                {obl.isCustom && (
+                                  <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-semibold text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
+                                    Personalizada
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                {obl.description}
+                              </p>
                             </div>
-                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                              {obl.description}
-                            </p>
-                          </div>
-                        </label>
-                        {obl.isCustom && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteCustomObligation(obl.id)}
-                            title="Eliminar obligación personalizada"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
+                          </label>
+                          {isConfirming ? (
+                            <div className="flex shrink-0 items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onDeleteObligation(obl.id);
+                                  setConfirmDeleteOblId(null);
+                                }}
+                                className="rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700"
+                              >
+                                Eliminar
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteOblId(null)}
+                                className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                              >
+                                No
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteOblId(obl.id)}
+                              title="Eliminar obligación del catálogo"
+                              className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
               </div>
 
