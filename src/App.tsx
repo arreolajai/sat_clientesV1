@@ -5,6 +5,7 @@ import {
   Download,
   FileBarChart2,
   LayoutDashboard,
+  Lock,
   Moon,
   Settings,
   ShieldCheck,
@@ -16,6 +17,7 @@ import {
 import { ClientDetailModal } from './components/ClientDetailModal';
 import { ComplianceMatrixView } from './components/ComplianceMatrixView';
 import { DashboardView } from './components/DashboardView';
+import { LockScreen } from './components/LockScreen';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { TaxpayersView } from './components/TaxpayersView';
@@ -66,6 +68,7 @@ export function App() {
   const [detailModalTaxpayerId, setDetailModalTaxpayerId] = useState<string | null>(null);
   const [dismissBackupBanner, setDismissBackupBanner] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [isUnlocked, setIsUnlocked] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -73,6 +76,7 @@ export function App() {
       if (!mounted) return;
       setDb(database);
       setStorageStats(stats);
+      setIsUnlocked(!database.settings.accessLock?.enabled);
       setYear(database.settings.defaultYear || 2026);
       if (database.taxpayers.length > 0) {
         setSelectedTaxpayerId(database.taxpayers[0].id);
@@ -348,6 +352,10 @@ export function App() {
     );
   }
 
+  if (db.settings.accessLock?.enabled && !isUnlocked) {
+    return <LockScreen settings={db.settings} onUnlock={() => setIsUnlocked(true)} />;
+  }
+
   const daysSinceBackup = getDaysSinceBackup(db.settings.lastBackupAt);
   const showBackupAlert =
     !dismissBackupBanner &&
@@ -359,15 +367,23 @@ export function App() {
       <aside className="no-print hidden w-64 shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 lg:flex">
         <div>
           <div className="flex items-center gap-2.5 px-2 py-2">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 dark:bg-emerald-600 dark:text-white">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
+            {db.settings.logoDataUrl ? (
+              <img
+                src={db.settings.logoDataUrl}
+                alt="Logo"
+                className="h-10 w-10 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
+              />
+            ) : (
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 dark:bg-emerald-600 dark:text-white">
+                <ShieldCheck className="h-6 w-6" />
+              </div>
+            )}
             <div className="min-w-0">
               <p className="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
-                Control SAT
+                {db.settings.firmName || 'Control SAT'}
               </p>
               <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                Cumplimiento Fiscal
+                {db.settings.firmSubtitle || 'Cumplimiento Fiscal'}
               </p>
             </div>
           </div>
@@ -421,12 +437,20 @@ export function App() {
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
         <header className="no-print sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 sm:px-6">
-          <div className="flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-emerald-400 dark:bg-emerald-600 dark:text-white">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-              Control SAT
+          <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
+            {db.settings.logoDataUrl ? (
+              <img
+                src={db.settings.logoDataUrl}
+                alt="Logo"
+                className="h-8 w-8 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
+              />
+            ) : (
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-emerald-400 dark:bg-emerald-600 dark:text-white">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+            )}
+            <span className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+              {db.settings.firmName || 'Control SAT'}
             </span>
           </div>
 
@@ -458,6 +482,17 @@ export function App() {
                 </option>
               ))}
             </select>
+
+            {db.settings.accessLock?.enabled && (
+              <button
+                type="button"
+                onClick={() => setIsUnlocked(false)}
+                title="Bloquear aplicación"
+                className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              >
+                <Lock className="h-4 w-4" />
+              </button>
+            )}
 
             <button
               type="button"
@@ -571,6 +606,7 @@ export function App() {
               onUpdateSettings={handleUpdateSettings}
               onRestoreDatabase={handleRestoreDatabase}
               onResetDemoData={handleResetDemoData}
+              onLockApp={() => setIsUnlocked(false)}
             />
           )}
         </main>
