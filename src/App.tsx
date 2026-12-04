@@ -19,6 +19,7 @@ import { DashboardView } from './components/DashboardView';
 import { ReportsView } from './components/ReportsView';
 import { SettingsView } from './components/SettingsView';
 import { TaxpayersView } from './components/TaxpayersView';
+import { DEFAULT_OBLIGATIONS_CATALOG } from './data/satCatalog';
 import { createSeedDatabase, makeRecordKey } from './data/seedData';
 import {
   createBackupFileContent,
@@ -276,16 +277,35 @@ export function App() {
     });
   };
 
-  const handleDeleteCustomObligation = (obligationId: string) => {
+  const handleDeleteObligation = (obligationId: string) => {
     commitDatabase((prev) => {
       const nextAssignments: Record<string, string[]> = {};
       for (const [tpId, list] of Object.entries(prev.taxpayerObligations)) {
         nextAssignments[tpId] = list.filter((id) => id !== obligationId);
       }
+      const nextRecords = { ...prev.records };
+      for (const key of Object.keys(nextRecords)) {
+        if (nextRecords[key].obligationId === obligationId) {
+          delete nextRecords[key];
+        }
+      }
       return {
         ...prev,
         obligations: prev.obligations.filter((o) => o.id !== obligationId),
         taxpayerObligations: nextAssignments,
+        records: nextRecords,
+      };
+    });
+  };
+
+  const handleRestoreDefaultCatalog = () => {
+    commitDatabase((prev) => {
+      const existingIds = new Set(prev.obligations.map((o) => o.id));
+      const missingDefaults = DEFAULT_OBLIGATIONS_CATALOG.filter((d) => !existingIds.has(d.id));
+      if (missingDefaults.length === 0) return prev;
+      return {
+        ...prev,
+        obligations: [...missingDefaults, ...prev.obligations],
       };
     });
   };
@@ -530,7 +550,8 @@ export function App() {
               onBulkRowUpdate={handleBulkRowUpdate}
               onUpdateTaxpayerObligations={handleUpdateTaxpayerObligations}
               onAddCustomObligation={handleAddCustomObligation}
-              onDeleteCustomObligation={handleDeleteCustomObligation}
+              onDeleteObligation={handleDeleteObligation}
+              onRestoreDefaultCatalog={handleRestoreDefaultCatalog}
             />
           )}
 
