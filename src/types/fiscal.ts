@@ -43,6 +43,13 @@ export interface ComplianceRecord {
   updatedAt: string;
 }
 
+export interface AccessLockSettings {
+  enabled: boolean;
+  passwordHash?: string;
+  salt?: string;
+  hint?: string;
+}
+
 export interface FirmSettings {
   firmName: string;
   firmSubtitle: string;
@@ -51,6 +58,7 @@ export interface FirmSettings {
   defaultYear: number;
   lastBackupAt?: string;
   backupReminderDays: number;
+  accessLock?: AccessLockSettings;
 }
 
 export interface AppDatabase {
